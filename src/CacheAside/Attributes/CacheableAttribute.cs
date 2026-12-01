@@ -32,4 +32,10 @@ public sealed class CacheableAttribute(string keyPrefix, int durationSeconds, pa
 
     /// <summary>The named cache to use, added with <see cref="CachingOptions.AddCache"/>. Leave unset for the default cache.</summary>
     public string? Cache { get; set; }
+
+    /// <summary>
+    /// Puts the entry in a group that <c>[CacheEvict(Tag = "...")]</c> can clear in one go. Costs one extra cache
+    /// read per call, and needs a duration above 0: cleared entries are left to expire.
+    /// </summary>
+    public string? Tag { get; set; }
 }

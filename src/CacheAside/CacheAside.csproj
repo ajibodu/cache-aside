@@ -9,7 +9,7 @@
   <PropertyGroup Label="Package">
     <IsPackable>true</IsPackable>
     <PackageId>CacheAside</PackageId>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Emmanuel Ajibodu</Authors>
     <Copyright>Copyright (c) Emmanuel Ajibodu</Copyright>
     <Description>Attribute-driven cache-aside for .NET. Put [Cacheable] and [CacheEvict] on interface methods and plug in the cache you already use (IMemoryCache, IDistributedCache, Redis, HybridCache) with a few delegates.</Description>

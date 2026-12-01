@@ -29,6 +29,14 @@ internal sealed class CacheablePlan<T>(
             return;
         }
 
-        invocation.ReturnValue = cache.GetOrCreateAsync(key, () => invoker(target, args), duration);
+        invocation.ReturnValue = Key.TagKey == null
+            ? cache.GetOrCreateAsync(key, () => invoker(target, args), duration)
+            : GetOrCreateTaggedAsync(key, cache, target, args);
+    }
+
+    private async Task<T> GetOrCreateTaggedAsync(string key, ICacheService cache, object target, object?[] args)
+    {
+        var taggedKey = await AddTagVersionAsync(key, cache).ConfigureAwait(false);
+        return await cache.GetOrCreateAsync(taggedKey, () => invoker(target, args), duration).ConfigureAwait(false);
     }
 }

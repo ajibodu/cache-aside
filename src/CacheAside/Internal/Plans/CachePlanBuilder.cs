@@ -71,6 +71,8 @@ internal static class CachePlanBuilder
             var (cacheableAttribute, cacheableDeclaredOn) = found;
             if (resultType == null)
                 throw CachingErrors.InvalidAnnotation(method, "[Cacheable] requires a Task<T> return type.");
+            if (cacheableAttribute.Tag != null && cacheableAttribute.DurationSeconds <= 0)
+                throw CachingErrors.InvalidAnnotation(method, "a tagged [Cacheable] needs a duration above 0: clearing a tag leaves its old entries to expire.");
 
             var (slot, key) = BuildKey(method, cacheableAttribute, cacheableDeclaredOn, catalog);
             TimeSpan? duration = cacheableAttribute.DurationSeconds > 0 ? TimeSpan.FromSeconds(cacheableAttribute.DurationSeconds) : null;
@@ -78,21 +80,27 @@ internal static class CachePlanBuilder
         }
 
         var (evictAttribute, evictDeclaredOn) = evict!.Value;
+        var clearTag = evictAttribute.KeyPrefix.Length == 0 && evictAttribute.KeyArguments.Length == 0;
+        if (clearTag && evictAttribute.Tag == null)
+            throw CachingErrors.InvalidAnnotation(method, "[CacheEvict] needs a key prefix, or a Tag to clear.");
         var (evictSlot, evictKey) = BuildKey(method, evictAttribute, evictDeclaredOn, catalog);
 
-        if (returnType == typeof(Task)) return new EvictPlan(evictSlot, evictKey);
-        if (resultType != null) return CreateGeneric(CreateEvictPlanMethod, resultType, evictSlot, evictKey);
+        if (returnType == typeof(Task)) return new EvictPlan(evictSlot, evictKey, clearTag);
+        if (resultType != null) return CreateGeneric(CreateEvictPlanMethod, resultType, evictSlot, evictKey, clearTag);
 
         throw CachingErrors.InvalidAnnotation(method, "[CacheEvict] requires a Task or Task<T> return type.");
     }
 
-    /// <summary>Resolves the key arguments and the cache (slot + prefix) for one annotation.</summary>
+    /// <summary>Resolves the key arguments, the cache (slot + prefix) and the tag for one annotation.</summary>
     private static (int Slot, CacheKeyTemplate Key) BuildKey(string method, ICacheAnnotation annotation, MethodInfo declaredOn, CacheCatalog catalog)
     {
         var parts = KeyPartResolver.Resolve(method, declaredOn, annotation.KeyArguments);
         var serviceParts = KeyPartResolver.ResolveServices(method, KeySources(declaredOn));
         var (slot, cachePrefix) = catalog.Resolve(annotation.Cache, method);
-        return (slot, new CacheKeyTemplate(cachePrefix + annotation.KeyPrefix, serviceParts, parts));
+        if (annotation.Tag != null && string.IsNullOrWhiteSpace(annotation.Tag))
+            throw CachingErrors.InvalidAnnotation(method, "Tag is empty.");
+        var tagKey = annotation.Tag == null ? null : cachePrefix + "tag:" + annotation.Tag;
+        return (slot, new CacheKeyTemplate(cachePrefix + annotation.KeyPrefix, serviceParts, parts, tagKey));
     }
 
     /// <summary>The [CacheKeyFrom&lt;T&gt;] attributes on one method.</summary>
@@ -120,8 +128,8 @@ internal static class CachePlanBuilder
     private static CachePlan CreateCacheablePlan<T>(MethodInfo method, int slot, CacheKeyTemplate key, TimeSpan? duration) =>
         new CacheablePlan<T>(slot, key, duration, TargetInvoker.Compile<T>(method));
 
-    private static CachePlan CreateEvictPlan<T>(int slot, CacheKeyTemplate key) =>
-        new EvictPlan<T>(slot, key);
+    private static CachePlan CreateEvictPlan<T>(int slot, CacheKeyTemplate key, bool clearTag) =>
+        new EvictPlan<T>(slot, key, clearTag);
 
     private static CachePlan CreateGeneric(MethodInfo factory, Type resultType, params object?[] args) =>
         (CachePlan)factory.MakeGenericMethod(resultType).Invoke(null, args)!;

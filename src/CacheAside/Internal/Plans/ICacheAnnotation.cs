@@ -6,6 +6,7 @@ internal interface ICacheAnnotation
     string KeyPrefix { get; }
     string[] KeyArguments { get; }
     string? Cache { get; }
+    string? Tag { get; }
 }
 
 /// <summary>A [CacheKeyFrom&lt;T&gt;]: a key value read from an injected service.</summary>

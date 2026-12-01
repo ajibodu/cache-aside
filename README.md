@@ -116,6 +116,24 @@ Task<Dashboard> GetMyDashboardAsync();            // dashboard:{user id}
 
 `UpdateAsync("A1", ...)` removes `account:A1` and nothing else.
 
+### Clearing a group of entries with a tag
+
+To clear many entries at once, give them a tag and clear the tag:
+
+```csharp
+[Cacheable("account", 300, nameof(id), Tag = "accounts")]
+Task<Account> GetAsync(string id);
+
+[CacheEvict(Tag = "accounts")]
+Task ImportAccountsAsync();                  // every "accounts" entry misses from now on
+```
+
+How it works: the tag has a random version stored in the cache under `tag:accounts`, and that version goes into each key: `account:{version}:A1`. Clearing the tag removes the version, so the next call gets a new one and the old entries no longer match. They aren't deleted; they expire on their own.
+
+- Only tagged methods pay for this: one extra cache read per call, for the version.
+- A tagged `[Cacheable]` needs a duration above 0, so that old entries do expire.
+- To remove one tagged entry, put the same tag on the `[CacheEvict]`: `[CacheEvict("account", nameof(id), Tag = "accounts")]`. Without it the key won't match.
+
 ## Mistakes caught at startup
 
 `AddAnnotationCaching` checks everything up front, so these fail when the app starts instead of on the first call:
@@ -123,6 +141,7 @@ Task<Dashboard> GetMyDashboardAsync();            // dashboard:{user id}
 - a key argument or property path that doesn't exist
 - `[Cacheable]` on a method that doesn't return `Task<T>`, or `[CacheEvict]` on one that doesn't return `Task`/`Task<T>`
 - generic methods, `ref`/`out` parameters, or both attributes on one method
+- a tagged `[Cacheable]` with no duration, or a `[CacheEvict]` with neither a key prefix nor a tag
 - an unknown cache name, or a named cache with no `UseCache...`
 - an attribute that could never run: on a controller, on a service registered with a factory, an instance, a key or as its own class, or on a method that isn't part of the interface
 - `[CacheKeyFrom<T>]` where `T` isn't registered, has no such member, or is scoped while the cached service is a singleton
