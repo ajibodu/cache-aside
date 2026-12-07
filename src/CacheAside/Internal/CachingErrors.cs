@@ -1,6 +1,6 @@
 namespace CacheAside.Internal;
 
-/// <summary>Every configuration error the library raises. All of them are thrown at startup.</summary>
+/// <summary>Every configuration error the library raises. All of them are thrown at startup, except <see cref="UnknownCacheForEvictor"/>.</summary>
 internal static class CachingErrors
 {
     public static InvalidOperationException InvalidAnnotation(string method, string reason) =>
@@ -12,6 +12,13 @@ internal static class CachingErrors
         return InvalidAnnotation(method,
             $"cache '{cacheName}' is not registered (registered caches: {known}). " +
             $"Add it with {nameof(CachingOptions)}.{nameof(CachingOptions.AddCache)}(\"{cacheName}\", ...).");
+    }
+
+    /// <summary>Thrown at run time, by <see cref="ICacheEvictor"/>: the cache name comes from code, not from an attribute.</summary>
+    public static InvalidOperationException UnknownCacheForEvictor(string cacheName, IReadOnlyCollection<string> registered)
+    {
+        var known = registered.Count == 0 ? "none" : string.Join(", ", registered.Select(k => $"'{k}'"));
+        return new($"{nameof(ICacheEvictor)}: cache '{cacheName}' is not registered (registered caches: {known}).");
     }
 
     public static InvalidOperationException DuplicateCache(string name) =>

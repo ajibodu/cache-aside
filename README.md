@@ -134,6 +134,27 @@ How it works: the tag has a random version stored in the cache under `tag:accoun
 - A tagged `[Cacheable]` needs a duration above 0, so that old entries do expire.
 - To remove one tagged entry, put the same tag on the `[CacheEvict]`: `[CacheEvict("account", nameof(id), Tag = "accounts")]`. Without it the key won't match.
 
+### Evicting from code
+
+`[CacheEvict]` builds its key from the method's arguments. When the value you need is only known inside the method, such as an id it looks up, inject `ICacheEvictor` and evict once the change is saved:
+
+```csharp
+[Cacheable("profile", 300, nameof(storeId))]
+Task<Profile> GetProfileAsync(Guid storeId);
+
+public async Task UpdateHoursAsync(Hours hours)
+{
+    var storeId = await stores.FindStoreIdAsync(currentUser.Id);
+    await stores.SetHoursAsync(storeId, hours);
+    await cacheEvictor.EvictAsync("profile", storeId);    // removes profile:{storeId}
+}
+```
+
+- Pass the key values in the key's order: `[CacheKeyFrom<T>]` values first (sorted by type name, then member), then the key arguments as the attribute lists them.
+- For a tagged or named-cache entry, pass the same tag and cache as the attribute: `EvictAsync("account", [id], tag: "accounts", cache: "shared")`.
+- `ClearTagAsync("accounts")` does the same as `[CacheEvict(Tag = "accounts")]`.
+- An unknown cache name throws when the call runs, since it comes from code rather than an attribute.
+
 ## Mistakes caught at startup
 
 `AddAnnotationCaching` checks everything up front, so these fail when the app starts instead of on the first call:
