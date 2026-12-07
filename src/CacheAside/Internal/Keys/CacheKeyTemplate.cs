@@ -47,6 +47,21 @@ internal sealed class CacheKeyTemplate(string prefix, ServiceKeyPart[] servicePa
     public string WithVersion(string key, string version) =>
         string.Concat(prefix, ":", version, key.AsSpan(prefix.Length));
 
+    /// <summary>Where a tag's version is stored: the cache's keyPrefix, then <c>tag:</c>, then the tag.</summary>
+    public static string TagKeyFor(string cachePrefix, string tag) => cachePrefix + "tag:" + tag;
+
+    /// <summary>
+    /// The key <see cref="Build"/> gives for these values, for <see cref="ICacheEvictor"/>, which has the values
+    /// themselves rather than arguments and services to read them from.
+    /// </summary>
+    public static string Compose(string prefix, IReadOnlyList<object?> values)
+    {
+        if (values.Count == 0) return prefix;
+        var sb = new StringBuilder(prefix);
+        foreach (var value in values) sb.Append(':').Append(Format(value));
+        return sb.ToString();
+    }
+
     private static string Format(object? value) => value switch
     {
         null => "null",

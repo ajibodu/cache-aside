@@ -46,6 +46,19 @@ internal sealed class CacheCatalog
     }
 
     /// <summary>Maps an attribute's <c>Cache</c> name (null = default) to its slot and key prefix.</summary>
+    /// <summary>
+    /// Looks up a cache at run time, for <see cref="CacheEvictor"/>. Unlike <see cref="Resolve"/> it doesn't count
+    /// as a use of the default cache: that check has already run by then.
+    /// </summary>
+    public (int Slot, string Prefix) ResolveAtRuntime(string? cacheName)
+    {
+        if (cacheName == null) return (DefaultSlot, _prefixes[DefaultSlot]);
+
+        return _slotByName.TryGetValue(cacheName, out var slot)
+            ? (slot, _prefixes[slot])
+            : throw CachingErrors.UnknownCacheForEvictor(cacheName, _slotByName.Keys);
+    }
+
     public (int Slot, string Prefix) Resolve(string? cacheName, string method)
     {
         if (cacheName == null)

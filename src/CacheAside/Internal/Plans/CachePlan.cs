@@ -23,7 +23,7 @@ internal abstract class CachePlan(int cacheSlot, CacheKeyTemplate key)
     /// </summary>
     protected async Task<string> AddTagVersionAsync(string key, ICacheService cache)
     {
-        var version = await cache.GetOrCreateAsync(Key.TagKey!, static () => Task.FromResult(Guid.NewGuid().ToString("N"))).ConfigureAwait(false);
+        var version = await TagVersions.GetOrCreateAsync(cache, Key.TagKey!).ConfigureAwait(false);
         return Key.WithVersion(key, version);
     }
 }

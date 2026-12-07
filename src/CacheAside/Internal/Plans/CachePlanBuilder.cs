@@ -99,7 +99,7 @@ internal static class CachePlanBuilder
         var (slot, cachePrefix) = catalog.Resolve(annotation.Cache, method);
         if (annotation.Tag != null && string.IsNullOrWhiteSpace(annotation.Tag))
             throw CachingErrors.InvalidAnnotation(method, "Tag is empty.");
-        var tagKey = annotation.Tag == null ? null : cachePrefix + "tag:" + annotation.Tag;
+        var tagKey = annotation.Tag == null ? null : CacheKeyTemplate.TagKeyFor(cachePrefix, annotation.Tag);
         return (slot, new CacheKeyTemplate(cachePrefix + annotation.KeyPrefix, serviceParts, parts, tagKey));
     }
 

@@ -39,6 +39,7 @@ public static class CachingServiceCollectionExtensions
 
         // Phase 2: apply.
         services.AddSingleton(sp => new CacheRegistry(sp, catalog));
+        services.AddSingleton<ICacheEvictor>(sp => new CacheEvictor(sp.GetRequiredService<CacheRegistry>(), catalog));
         CachingProxyRegistrar.Apply(services, registrations);
 
         // Fails host startup if an annotated service is registered after this call.
