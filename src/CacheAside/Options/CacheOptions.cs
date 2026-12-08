@@ -48,7 +48,7 @@ public class CacheOptions
     /// <summary>
     /// Alternative to get/set/remove: hands the whole read/miss/write flow to your cache, so its own
     /// guarantees apply (e.g. HybridCache's stampede protection: concurrent misses run the method once).
-    /// The library only converts values to and from UTF-8 JSON bytes; a null result is stored as JSON null.
+    /// The library only converts values to and from UTF-8 JSON bytes.
     /// <typeparamref name="TCache"/> is resolved from DI on first use.
     /// </summary>
     /// <param name="getOrCreate">

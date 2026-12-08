@@ -51,7 +51,7 @@ CacheAside doesn't include a cache. You connect yours in one of three ways:
 
 | Method | Use it for | Behaviour |
 |---|---|---|
-| `UseCache(get, set, remove)` | Most caches: `IDistributedCache`, Redis, `IMemoryCache` | Values are stored as UTF-8 JSON. `null` results aren't cached. If several callers miss at once, each runs the method. |
+| `UseCache(get, set, remove)` | Most caches: `IDistributedCache`, Redis, `IMemoryCache` | Values are stored as UTF-8 JSON. If several callers miss at once, each runs the method. |
 | `UseCache(getOrCreate, remove)` | Caches that handle misses themselves, such as `HybridCache` | Concurrent misses for the same key run the method once. |
 | `UseCacheService<T>()` | Full control, or typed values without JSON | Implement `ICacheService`. `T` comes from DI, or is created and disposed for you. |
 
@@ -83,6 +83,19 @@ Task<Rate> GetRateAsync(string currency);
 ```
 
 A misspelled cache name fails at startup and lists the caches you do have.
+
+## Null results
+
+A `null` result isn't cached, so a lookup that finds nothing runs again on the next call and picks up the item once it exists. Empty values such as `[]` or `""` are cached as usual.
+
+To remember misses too (for example, to stop repeated lookups of IDs that don't exist from reaching the database), opt in per method. Keep the duration short: an item created later stays hidden until the entry expires or is evicted.
+
+```csharp
+[Cacheable("product", 30, nameof(id), CacheNull = true)]
+Task<Product?> FindAsync(int id);
+```
+
+With `UseCacheService<T>()`, a null result reaches your `GetOrCreateAsync` as a factory that throws. Let that exception propagate without storing anything, as HybridCache does.
 
 ## Cache keys
 

@@ -38,4 +38,11 @@ public sealed class CacheableAttribute(string keyPrefix, int durationSeconds, pa
     /// read per call, and needs a duration above 0: cleared entries are left to expire.
     /// </summary>
     public string? Tag { get; set; }
+
+    /// <summary>
+    /// Whether a <c>null</c> result is cached. Off by default: a null result isn't stored, so the next call runs the
+    /// method again. Turn it on to stop repeated lookups of things that don't exist from reaching the source
+    /// (negative caching); a short duration is usually best, as an item created later stays hidden until the entry expires.
+    /// </summary>
+    public bool CacheNull { get; set; }
 }

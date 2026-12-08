@@ -8,6 +8,7 @@ internal sealed class CacheablePlan<T>(
     int cacheSlot,
     CacheKeyTemplate key,
     TimeSpan? duration,
+    bool cacheNull,
     Func<object, object?[], Task<T>> invoker) : CachePlan(cacheSlot, key)
 {
     public override void Intercept(IInvocation invocation, ICacheService cache, IServiceProvider services)
@@ -29,14 +30,40 @@ internal sealed class CacheablePlan<T>(
             return;
         }
 
-        invocation.ReturnValue = Key.TagKey == null
-            ? cache.GetOrCreateAsync(key, () => invoker(target, args), duration)
-            : GetOrCreateTaggedAsync(key, cache, target, args);
+        invocation.ReturnValue = cacheNull
+            ? GetOrCreateAsync(key, cache, target, args)
+            : SkipNullAsync(key, cache, target, args);
     }
 
-    private async Task<T> GetOrCreateTaggedAsync(string key, ICacheService cache, object target, object?[] args)
+    /// <summary>
+    /// A null result makes the factory throw instead of returning, so whichever cache runs the miss flow
+    /// (the library's adapters or a custom ICacheService) treats it as a failed miss and stores nothing.
+    /// </summary>
+    private async Task<T> SkipNullAsync(string key, ICacheService cache, object target, object?[] args)
     {
-        var taggedKey = await AddTagVersionAsync(key, cache).ConfigureAwait(false);
-        return await cache.GetOrCreateAsync(taggedKey, () => invoker(target, args), duration).ConfigureAwait(false);
+        try
+        {
+            return await GetOrCreateAsync(key, cache, target, args, rejectNull: true).ConfigureAwait(false);
+        }
+        catch (NullResult)
+        {
+            return default!;
+        }
     }
+
+    private async Task<T> GetOrCreateAsync(string key, ICacheService cache, object target, object?[] args, bool rejectNull = false)
+    {
+        if (Key.TagKey != null) key = await AddTagVersionAsync(key, cache).ConfigureAwait(false);
+        Func<Task<T>> factory = rejectNull
+            ? async () =>
+            {
+                var value = await invoker(target, args).ConfigureAwait(false);
+                return value is null ? throw new NullResult() : value;
+            }
+            : () => invoker(target, args);
+        return await cache.GetOrCreateAsync(key, factory, duration).ConfigureAwait(false);
+    }
+
+    /// <summary>Aborts the cache's miss flow so that a null result is never written.</summary>
+    private sealed class NullResult : Exception;
 }

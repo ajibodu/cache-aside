@@ -76,7 +76,7 @@ internal static class CachePlanBuilder
 
             var (slot, key) = BuildKey(method, cacheableAttribute, cacheableDeclaredOn, catalog);
             TimeSpan? duration = cacheableAttribute.DurationSeconds > 0 ? TimeSpan.FromSeconds(cacheableAttribute.DurationSeconds) : null;
-            return CreateGeneric(CreateCacheablePlanMethod, resultType, interfaceMethod, slot, key, duration);
+            return CreateGeneric(CreateCacheablePlanMethod, resultType, interfaceMethod, slot, key, duration, cacheableAttribute.CacheNull);
         }
 
         var (evictAttribute, evictDeclaredOn) = evict!.Value;
@@ -125,8 +125,8 @@ internal static class CachePlanBuilder
             : null;
 
     // Plans are generic over the method's result type T; these factories are closed over T by reflection, once per method.
-    private static CachePlan CreateCacheablePlan<T>(MethodInfo method, int slot, CacheKeyTemplate key, TimeSpan? duration) =>
-        new CacheablePlan<T>(slot, key, duration, TargetInvoker.Compile<T>(method));
+    private static CachePlan CreateCacheablePlan<T>(MethodInfo method, int slot, CacheKeyTemplate key, TimeSpan? duration, bool cacheNull) =>
+        new CacheablePlan<T>(slot, key, duration, cacheNull, TargetInvoker.Compile<T>(method));
 
     private static CachePlan CreateEvictPlan<T>(int slot, CacheKeyTemplate key, bool clearTag) =>
         new EvictPlan<T>(slot, key, clearTag);
